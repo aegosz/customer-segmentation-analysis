@@ -1,0 +1,39 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# Load data
+customers = pd.read_csv('data/customers.csv', sep=';')
+orders = pd.read_csv('data/orders.csv', sep=';')
+order_items = pd.read_csv('data/order_items.csv', sep=';')
+
+# Convert date
+orders['order_date'] = pd.to_datetime(orders['order_date'], dayfirst=True)
+
+# Recency calculation
+today = orders['order_date'].max()
+last_orders = orders.groupby('customer_id')['order_date'].max()
+recency = (today - last_orders).dt.days
+
+# Revenue calculation
+order_items['total_price'] = order_items['price'] * order_items['quantity']
+merged = pd.merge(orders, order_items, on='order_id')
+total_spent = merged.groupby('customer_id')['total_price'].sum()
+
+# Combine into one table
+rfm = pd.DataFrame({
+    'recency': recency,
+    'total_spent': total_spent
+})
+
+# Customer segmentation
+rfm['status'] = rfm['recency'].apply(lambda x: 'active' if x <= 30 else 'inactive')
+
+print(rfm)
+
+# Visualization
+rfm.groupby('status')['total_spent'].sum().plot(kind='bar')
+plt.title('Total Revenue by Customer Segment')
+plt.xlabel('Segment')
+plt.ylabel('Total Revenue')
+plt.savefig('revenue_by_segment.png')
+plt.show()
